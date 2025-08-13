@@ -1,0 +1,227 @@
+<div class="comparison-container">
+    <h1>Document Comparison Tool</h1>
+    <p class="subtitle">Upload Word documents to compare text differences using advanced AI techniques</p>
+
+    <!-- File Upload Section -->
+    <mat-card class="upload-card">
+      <mat-card-header>
+        <mat-card-title>
+          <mat-icon>upload_file</mat-icon>
+          Upload Documents
+        </mat-card-title>
+      </mat-card-header>
+      <mat-card-content>
+        <div class="upload-section">
+          <div class="file-upload-row">
+            <div class="file-upload-item">
+              <h3>Source Document</h3>
+              <div class="file-upload-area" 
+                   (click)="sourceFileInput.click()"
+                   (dragover)="onDragOver($event)"
+                   (dragleave)="onDragLeave($event)"
+                   (drop)="onDrop($event, 'source')"
+                   [class.dragover]="isDragOverSource">
+                <mat-icon>description</mat-icon>
+                <p *ngIf="!sourceFile">Click to select or drag & drop source document</p>
+                <p *ngIf="sourceFile" class="file-info">
+                  <strong>{{sourceFile.name}}</strong><br>
+                  <small>{{getFileSize(sourceFile.size)}}</small>
+                </p>
+                <input #sourceFileInput type="file" hidden accept=".doc,.docx" (change)="onFileSelected($event, 'source')">
+              </div>
+            </div>
+
+            <div class="file-upload-item">
+              <h3>Target Document</h3>
+              <div class="file-upload-area" 
+                   (click)="targetFileInput.click()"
+                   (dragover)="onDragOver($event)"
+                   (dragleave)="onDragLeave($event)"
+                   (drop)="onDrop($event, 'target')"
+                   [class.dragover]="isDragOverTarget">
+                <mat-icon>description</mat-icon>
+                <p *ngIf="!targetFile">Click to select or drag & drop target document</p>
+                <p *ngIf="targetFile" class="file-info">
+                  <strong>{{targetFile.name}}</strong><br>
+                  <small>{{getFileSize(targetFile.size)}}</small>
+                </p>
+                <input #targetFileInput type="file" hidden accept=".doc,.docx" (change)="onFileSelected($event, 'target')">
+              </div>
+            </div>
+          </div>
+
+          <div class="supported-formats">
+            <mat-chip-listbox>
+              <mat-chip-option>Supported: .doc, .docx files</mat-chip-option>
+              <mat-chip-option>Max size: 10MB</mat-chip-option>
+            </mat-chip-listbox>
+          </div>
+        </div>
+      </mat-card-content>
+    </mat-card>
+
+    <!-- Comparison Options -->
+    <mat-card class="options-card" *ngIf="sourceFile && targetFile">
+      <mat-card-header>
+        <mat-card-title>
+          <mat-icon>settings</mat-icon>
+          Comparison Options
+        </mat-card-title>
+      </mat-card-header>
+      <mat-card-content>
+        <div class="comparison-options">
+          <mat-form-field appearance="outline">
+            <mat-label>Comparison Type</mat-label>
+            <mat-select [(value)]="selectedComparisonType">
+              <mat-option *ngFor="let type of comparisonTypeKeys" [value]="type">
+                {{comparisonTypes[type]}}
+              </mat-option>
+            </mat-select>
+          </mat-form-field>
+
+          <div class="comparison-type-info">
+            <div class="info-item" *ngIf="selectedComparisonType === 'basic'">
+              <mat-icon>info</mat-icon>
+              <span>Basic line-by-line comparison without AI</span>
+            </div>
+            <div class="info-item" *ngIf="selectedComparisonType === 'word'">
+              <mat-icon>info</mat-icon>
+              <span>Word-level comparison for detailed analysis</span>
+            </div>
+            <div class="info-item" *ngIf="selectedComparisonType === 'sentence'">
+              <mat-icon>info</mat-icon>
+              <span>AI-powered sentence comparison using Sentence Transformers</span>
+            </div>
+            <div class="info-item" *ngIf="selectedComparisonType === 'paragraph'">
+              <mat-icon>info</mat-icon>
+              <span>Paragraph-level comparison for structural analysis</span>
+            </div>
+            <div class="info-item" *ngIf="selectedComparisonType === 'semantic'">
+              <mat-icon>info</mat-icon>
+              <span>Advanced semantic comparison using LLM technology</span>
+            </div>
+          </div>
+
+          <div class="action-buttons">
+            <button mat-raised-button color="primary" 
+                    (click)="compareDocuments()"
+                    [disabled]="isLoading">
+              <mat-icon>compare</mat-icon>
+              Compare Documents
+            </button>
+            <button mat-button (click)="clearFiles()">
+              <mat-icon>clear</mat-icon>
+              Clear Files
+            </button>
+          </div>
+        </div>
+      </mat-card-content>
+    </mat-card>
+
+    <!-- Loading Progress -->
+    <mat-card *ngIf="isLoading" class="loading-card">
+      <mat-card-content>
+        <div class="loading-content">
+          <mat-progress-bar mode="indeterminate"></mat-progress-bar>
+          <p>Comparing documents using {{comparisonTypes[selectedComparisonType]}}...</p>
+          <small>This may take a few moments depending on document size and comparison type.</small>
+        </div>
+      </mat-card-content>
+    </mat-card>
+
+    <!-- Comparison Results -->
+    <mat-card *ngIf="comparisonResult && !isLoading" class="results-card">
+      <mat-card-header>
+        <mat-card-title>
+          <mat-icon>assessment</mat-icon>
+          Comparison Results
+        </mat-card-title>
+        <mat-card-subtitle>
+          {{comparisonResult.sourceFilename}} vs {{comparisonResult.targetFilename}}
+        </mat-card-subtitle>
+      </mat-card-header>
+      <mat-card-content>
+        <div class="results-summary">
+          <div class="similarity-score" [ngClass]="getSimilarityClass(comparisonResult.similarityScore)">
+            <h2>{{formatSimilarityScore(comparisonResult.similarityScore)}}</h2>
+            <p>{{getSimilarityLabel(comparisonResult.similarityScore)}}</p>
+          </div>
+          
+          <div class="comparison-stats">
+            <div class="stat-item">
+              <mat-icon>compare</mat-icon>
+              <span>Type: {{comparisonTypes[comparisonResult.comparisonType]}}</span>
+            </div>
+            <div class="stat-item">
+              <mat-icon>format_list_numbered</mat-icon>
+              <span>{{comparisonResult.differences.length}} differences found</span>
+            </div>
+          </div>
+        </div>
+
+        <mat-divider></mat-divider>
+
+        <div class="results-content">
+          <h3>Text Differences</h3>
+          <div class="legend">
+            <span class="legend-item">
+              <span class="legend-color text-same"></span>
+              Same text
+            </span>
+            <span class="legend-item">
+              <span class="legend-color text-added"></span>
+              Added text
+            </span>
+            <span class="legend-item">
+              <span class="legend-color text-deleted"></span>
+              Deleted text
+            </span>
+            <span class="legend-item">
+              <span class="legend-color text-modified"></span>
+              Modified text
+            </span>
+          </div>
+
+          <div class="differences-container">
+            <div *ngFor="let diff of comparisonResult.differences; let i = index" 
+                 class="difference-item"
+                 [ngClass]="'text-' + diff.type">
+              <span class="difference-text">{{diff.text}}</span>
+              <span *ngIf="diff.confidence !== undefined" class="confidence-score">
+                ({{Math.round(diff.confidence * 100)}}%)
+              </span>
+            </div>
+          </div>
+        </div>
+      </mat-card-content>
+      <mat-card-actions>
+        <button mat-button (click)="downloadResults()">
+          <mat-icon>download</mat-icon>
+          Download Results
+        </button>
+        <button mat-button (click)="compareAgain()">
+          <mat-icon>refresh</mat-icon>
+          Compare Again
+        </button>
+      </mat-card-actions>
+    </mat-card>
+
+    <!-- Error Display -->
+    <mat-card *ngIf="errorMessage" class="error-card">
+      <mat-card-content>
+        <div class="error-content">
+          <mat-icon color="warn">error</mat-icon>
+          <div>
+            <h3>Error</h3>
+            <p>{{errorMessage}}</p>
+          </div>
+        </div>
+      </mat-card-content>
+      <mat-card-actions>
+        <button mat-button (click)="clearError()">
+          <mat-icon>close</mat-icon>
+          Dismiss
+        </button>
+      </mat-card-actions>
+    </mat-card>
+  </div>
